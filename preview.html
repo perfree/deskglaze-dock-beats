@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dock 律动 · DeskGlaze</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0e1321;color:#eef4ff;font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center}
+main{min-width:0;width:min(100%,900px);padding:20px}
+#frame{width:100%;aspect-ratio:2;min-height:225px;border-radius:22px;overflow:hidden}
+#dg-desktop{position:relative;isolation:isolate;container-type:inline-size;overflow:hidden;border-radius:0;height:100%;background:light-dark(#6789ae,#344568);--sky:light-dark(#677abe,#282859);--haze:light-dark(#f6a7ae,#b87099);--horizon:light-dark(#ffe1a8,#fca590);--lake:light-dark(#739ac2,#47548c);--night:light-dark(#163359,#081732);--mist:light-dark(#b086ac,#664d82);--peak:light-dark(#656fa0,#403a6c);--point:light-dark(#364c7b,#21284e);--shine:light-dark(#fffad4,#ffe2c4)}
+#dg-desktop canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#dg-desktop #dg-light{z-index:2}
+#dg-glass{--unit:clamp(32px,7.3cqw,58px);display:flex;gap:calc(var(--unit)*.18);position:absolute;left:50%;transform:translateX(-50%);bottom:clamp(20px,4.8cqw,40px);padding:calc(var(--unit)*.16) calc(var(--unit)*.22) calc(var(--unit)*.23);border:1px solid light-dark(#ffffff8a,#e6f4ff73);background:linear-gradient(150deg,light-dark(#eff6ff6b,#dce7ff55),light-dark(#ceddfa42,#b1d1f325));box-shadow:0 10px 20px #030d2838,0 1px 4px #0b133b40,inset 0 0 1.5px #ffffff94;backdrop-filter:blur(15px) saturate(140%);border-radius:calc(var(--unit)*.45);z-index:1}
+#dg-glass .dg-slot{width:var(--unit);aspect-ratio:1;position:relative;flex:none}
+#dg-glass svg{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 1.5px #10214b50);will-change:transform}
+#dg-glass i{position:absolute;left:50%;top:105%;transform:translateX(-50%);border-radius:100%;width:clamp(3px,.6cqw,4px);aspect-ratio:1;background:light-dark(#effaff,#d3dcf7)}
+
+header,footer,nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+h1{margin:0;font-weight:600;font-size:21px}header{margin-bottom:14px}
+nav{margin:16px 0 12px}
+small{font-size:13px;color:#b8c3d7}
+button,select{border:1px solid #39445a;border-radius:12px;background:#1b2333;color:inherit;font:inherit;cursor:pointer;padding:7px 14px}
+button[aria-pressed=true]{background:#a3e8ff;color:#112642;border-color:transparent}
+button:hover{border-color:#b8dcff} #pause{margin-left:auto}
+#density-row:not([hidden]){display:flex;align-items:center;gap:6px}
+#density{width:108px;accent-color:#a3e8ff}output{min-width:40px}
+@container(max-width:440px){#dg-glass .dg-extra{display:none}#dg-glass{--unit:clamp(28px,10cqw,40px)}}
+@media(max-width:550px){main{padding:10px}button,select{padding:7px 9px}}
+</style>
+<main>
+  <header><h1>Dock 律动</h1><small>DeskGlaze　/　模拟频谱 · 无声</small></header>
+  <div id="frame"><div id="dg-desktop">
+    <canvas id="dg-lake"></canvas>
+    <canvas id="dg-light"></canvas>
+    <div id="dg-glass">
+        <div class="dg-slot dg-extra"><svg viewBox="0 0 48 48">
+          <defs><linearGradient id="dg-f" x2="0" y2="1"><stop stop-color="#95edff"/><stop offset="1" stop-color="#2897f1"/></linearGradient></defs>
+          <path fill="#2784d3" d="M2 12Q2 7 7 7H18L23 11H41Q46 11 46 16V37Q46 41 42 41H6Q2 41 2 37Z"/>
+          <rect x="5" y="14" width="38" height="22" rx="3" fill="#e8f4ff"/>
+          <path fill="url(#dg-f)" d="M2 17H44Q47 17 47 20L46 38Q46 42 42 42H6Q2 42 2 38L1 20Q1 17 2 17"/>
+          <path d="M4 17.5H44" stroke="#cff8ff"/>
+        </svg><i></i></div>
+        <div class="dg-slot"><svg viewBox="0 0 48 48">
+          <defs><linearGradient id="dg-b" x2="0.2" y2="1"><stop stop-color="#50eeff"/><stop offset=".55" stop-color="#0992fe"/><stop offset="1" stop-color="#2063e8"/></linearGradient></defs>
+          <circle cx="24" cy="24" r="22" fill="url(#dg-b)" stroke="#e7f7ff" stroke-width="2.5"/>
+          <circle cx="24" cy="24" r="17" fill="none" stroke="#fff" opacity=".85" stroke-width="2.6" stroke-dasharray=".9 2.44"/>
+          <path fill="#fff" d="M9 39L21 21L27 27Z"/><path fill="#ff3b4b" d="M39 9L21 21L27 27Z"/><path fill="#47304f" opacity=".19" d="M9 39L39 9L27 27Z"/>
+        </svg><i></i></div>
+        <div class="dg-slot"><svg viewBox="0 0 48 48">
+          <defs><linearGradient id="dg-g" x2="0" y2="1"><stop stop-color="#94f785"/><stop offset="1" stop-color="#13bd60"/></linearGradient></defs>
+          <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#dg-g)"/>
+          <path fill="#fff" d="M24 10C44 10 45 35 24 35Q22 35 20 34.7Q17 37 11 38Q14 35 14 32C3 24 9 10 24 10"/>
+          <g fill="#39ca66"><circle cx="17" cy="23" r="1.9"/><circle cx="24" cy="23" r="1.9"/><circle cx="31" cy="23" r="1.9"/></g>
+        </svg></div>
+        <div class="dg-slot"><svg viewBox="0 0 48 48">
+          <defs><linearGradient id="dg-p" x2=".24" y2="1"><stop stop-color="#ff926e"/><stop offset=".54" stop-color="#ff475f"/><stop offset="1" stop-color="#ef1565"/></linearGradient></defs>
+          <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#dg-p)"/>
+          <path fill="#fff" d="M18 14Q18 12 20 11.7L34 9Q36 8.6 36 10.6V31C36 38 25 39 25 33Q25 29 33 28V17L21 19.4V34C21 41 10 42 10 36Q10 32 18 31Z"/>
+        </svg><i></i></div>
+        <div class="dg-slot"><svg viewBox="0 0 48 48">
+          <rect x="2" y="2" width="44" height="44" rx="12" fill="#fffaf7"/>
+          <g fill-opacity=".82">
+            <ellipse cx="24" cy="15" rx="5.2" ry="9" fill="#ffb526"/>
+            <ellipse cx="24" cy="15" rx="5.2" ry="9" fill="#ffe53f" transform="rotate(45 24 24)"/>
+            <ellipse cx="24" cy="15" rx="5.2" ry="9" fill="#78d63b" transform="rotate(90 24 24)"/>
+            <ellipse cx="24" cy="15" rx="5.2" ry="9" fill="#15d1c8" transform="rotate(135 24 24)"/>
+            <ellipse cx="24" cy="15" rx="5.2" ry="9" fill="#299aff" transform="rotate(180 24 24)"/>
+            <ellipse cx="24" cy="15" rx="5.2" ry="9" fill="#8754eb" transform="rotate(225 24 24)"/>
+            <ellipse cx="24" cy="15" rx="5.2" ry="9" fill="#f84b8b" transform="rotate(270 24 24)"/>
+            <ellipse cx="24" cy="15" rx="5.2" ry="9" fill="#ff622e" transform="rotate(315 24 24)"/>
+          </g><circle cx="24" cy="24" r="3.5" fill="#fff"/>
+        </svg></div>
+        <div class="dg-slot"><svg viewBox="0 0 48 48">
+          <defs><linearGradient id="dg-t" x2=".15" y2="1"><stop stop-color="#494b5c"/><stop offset="1" stop-color="#151828"/></linearGradient></defs>
+          <rect x="2" y="3" width="44" height="42" rx="10" fill="url(#dg-t)" stroke="#abadb6"/>
+          <path d="M12 16L20 23L12 30M23 30H34" fill="none" stroke="#f8fafd" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg><i></i></div>
+        <div class="dg-slot dg-extra"><svg viewBox="0 0 48 48">
+          <defs><linearGradient id="dg-s" x2=".2" y2="1"><stop stop-color="#c6d9eb"/><stop offset="1" stop-color="#7994b6"/></linearGradient></defs>
+          <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#dg-s)"/>
+          <g stroke="#455975" stroke-width="4.3" stroke-linecap="round"><path d="M11 15H37M11 24H37M11 33H37"/></g>
+          <g fill="#f5f9ff" stroke="#758da8" stroke-width=".5"><circle cx="19" cy="15" r="4"/><circle cx="31" cy="24" r="4"/><circle cx="16" cy="33" r="4"/></g>
+        </svg></div>
+      </div>
+  </div></div>
+  <nav id="presets" aria-label="律动预设"></nav>
+  <footer>
+    <nav id="edges" aria-label="音乐条位置"></nav>
+    <select id="motion" aria-label="图标动作"></select>
+    <label id="density-row" hidden>跟随密度 <input id="density" type="range" min="10" max="100" step="5"><output for="density"></output></label>
+    <button id="pause">暂停律动</button>
+  </footer>
+</main>
+<script>
+// Offline preview of the actual plugin. Only the host, spectrum input and icon springs are simulated.
+const desk=(() => {
+  const get = s => document.querySelector(s);
+  const stage=get('#dg-desktop'), glass=get('#dg-glass'), sky=get('#dg-lake'), fx=get('#dg-light');
+  let w,h,pr,items=[],shown=false,paused=false,mouse=false;
+  const handlers=new Map();
+  const listen=(name,fn)=>{handlers.set(name,fn);return ()=>handlers.delete(name)};
+  const emit=(name,data)=>handlers.get(name)?.(data);
+  const act=(act,text='')=>emit('act',{act,text});
+  function wallpaper(){
+    const p=sky.getContext('2d'), css=getComputedStyle(stage);
+    const tone=k=>css.getPropertyValue('--'+k).trim();
+    const probe=document.createElement('span');stage.append(probe);
+    const colors={};
+    for(const key of ['sky','haze','horizon','lake','night','mist','peak','point','shine']){
+      probe.style.color=tone(key);colors[key]=getComputedStyle(probe).color;
+    }
+    probe.remove();
+    let seed=512;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const y=h*.48,x=w*.697;
+    p.setTransform(pr,0,0,pr,0,0);
+    const grad=p.createLinearGradient(0,0,0,h);
+    for(const [f,c] of [[0,'sky'],[.29,'haze'],[.475,'horizon'],[.48,'lake'],[.72,'point'],[1,'night']])grad.addColorStop(f,colors[c]);
+    p.fillStyle=grad;p.fillRect(0,0,w,h);
+    const glow=p.createRadialGradient(x,h*.29,0,x,h*.29,h*.69);
+    glow.addColorStop(0,'#ffefb8a3');glow.addColorStop(.52,'#ffb18645');glow.addColorStop(1,'#ff997000');
+    p.fillStyle=glow;p.fillRect(0,0,w,y);
+    p.fillStyle=colors.shine;p.beginPath();p.arc(x,h*.29,h*.059,0,Math.PI*2);p.fill();
+    function ridge(points,c,base,rough){
+      p.fillStyle=colors[c];p.beginPath();p.moveTo(0,h*base);
+      let j=0,z=0;
+      for(let a=0;a<=w;a+=1){
+        const u=a/w*(points.length-1);j=Math.min(points.length-2,Math.floor(u));z=.89*z+(rand()-.5)*rough;
+        p.lineTo(a,(points[j]+(u-j)*(points[j+1]-points[j]))*h+z);
+      }
+      p.lineTo(w,h*base);p.closePath();p.fill();
+    }
+    ridge([.26,.31,.24,.35,.29,.34,.26,.36,.33,.41,.43,.39,.35,.4,.28,.3,.22],'mist',.48,1.8);
+    ridge([.32,.26,.38,.33,.39,.41,.38,.39,.43,.47,.46,.49,.48,.44,.39,.32,.35,.23],'peak',.49,1.4);
+    ridge([.2,.3,.33,.43,.42,.45,.48,.5,.5,.51,.51,.51,.5,.49,.45,.43,.38,.3],'point',.505,1.3);
+    ridge([.345,.425,.47,.495,.525,.534,.55,.56,.57,.57,.57,.57,.57,.53,.51,.48,.44,.42],'night',.55,1.75);
+    for(let k=0;k<1500;k++){
+      let f=rand(),left=rand()*w;
+      p.globalAlpha=rand()*.18*(1-f);p.fillStyle=k%3?colors.shine:colors.sky;
+      p.fillRect(left,h*(.525+f*.475),rand()*w*.05,.28+rand()*.85);
+    }
+    p.fillStyle=colors.shine;
+    for(let k=0;k<115;k++){
+      let f=rand(),len=rand()*w*.05;p.globalAlpha=(1-f)*rand()*.55;
+      p.fillRect(x-len*.5+(rand()-.5)*w*(.075+.19*f),y+(.067+.42*f)*h,len,.85);
+    }
+    p.globalAlpha=1;
+  }
+
+  function measure(){
+    const r=stage.getBoundingClientRect(), b=glass.getBoundingClientRect();
+    w=r.width;h=r.height;pr=Math.min(2,window.devicePixelRatio||1);
+    for(const c of [sky,fx]){c.width=Math.round(w*pr);c.height=Math.round(h*pr)}
+    wallpaper();
+    items=[...glass.querySelectorAll('.dg-slot')].filter(el=>el.offsetWidth);
+    const boxes=items.map((el,id)=>{
+      const q=el.getBoundingClientRect();
+      return {id:id+1,kind:'app',x:q.left-r.left,y:q.top-r.top,w:q.width,h:q.height};
+    });
+    emit('space',{w,h,dock:{x:b.left-r.left,y:b.top-r.top,w:b.width,h:h-b.top+r.top,pos:0,items:boxes}});
+  }
+  function layer(name,v){
+    const c=fx.getContext('2d');
+    c.setTransform(pr,0,0,pr,0,0);c.clearRect(0,0,w,h);
+    shown=!!v;
+    if(!v)return;
+    c.translate(v.x,v.y);c.globalAlpha=v.opacity;
+    for(const cmd of v.draw){
+      const [type,...raw]=cmd.split(' '), [x,y,a,b,r]=raw.map(Number);
+      c.beginPath();
+      if(type==='poly'){
+        c.lineWidth=x;c.strokeStyle=raw[1];c.lineCap=c.lineJoin='round';
+        for(let i=2;i<raw.length;i+=2)c.lineTo(+raw[i],+raw[i+1]);
+        c.stroke();
+      }else{
+        c.fillStyle=raw.at(-1);
+        if(type==='circle')c.arc(x,y,a,0,2*Math.PI);
+        else c.roundRect(x,y,a,b,r);
+        c.fill();
+      }
+    }
+  }
+  function poke(id,{x,y}){
+    if(!items[id-1])return;
+    const peak=Math.atan(15/5.5)/15;
+    const keyframes=Array.from({length:55},(_,i)=>{
+      const t=i/60;
+      const k=Math.exp(-5.5*(t-peak))*Math.sin(15*t)/Math.sin(15*peak)*Math.min(1,(.9-t)/.15);
+      return {transform:'translate('+x*k+'px,'+y*k+'px)'};
+    });
+    items[id-1].querySelector('svg').animate(keyframes,900);
+  }
+  const actions=new Map();
+  function menu(entries){
+    for(const e of entries.filter(e=>e.check!=null && e.act!=='preset:custom')){
+      if(!actions.has(e.act)){
+        const button=document.createElement('button');
+        button.onclick=()=>act(e.act);button.textContent=e.text;
+        get(e.act.startsWith('preset:')?'#presets':'#edges').append(button);
+        actions.set(e.act,button);
+      }
+      actions.get(e.act).setAttribute('aria-pressed',e.check);
+    }
+  }
+  function panel(nodes){
+    const label=nodes.find(n=>n.act==='motion')?.value;
+    const slider=nodes.find(n=>n.act==='density');
+    get('#motion').hidden=!!slider;
+    get('#density-row').hidden=!slider;
+    if(label)get('#motion').value=label;
+    if(slider){
+      get('#density').value=slider.value;
+      get('#density-row output').textContent=slider.right;
+    }
+  }
+  window.addEventListener('load',()=>{
+    const motion=get('#motion');
+    for(const label of Object.values(motions))motion.add(new Option(label,label));
+    motion.value=motions[cfg.motion];
+    motion.onchange=()=>act('motion',motion.value);
+    get('#density').oninput=e=>act('density',e.target.value);
+    get('#pause').onclick=()=>act('toggle');
+    measure();new ResizeObserver(measure).observe(stage);
+    const start=Date.now();
+    setInterval(()=>{
+      if(document.hidden)return;
+      const t=Date.now()-start;
+      if (!paused)emit('spectrum',demoBands(t));
+      if(shown)emit('layer',{name:'beats-1',type:mouse?'near':'far'});
+    },67);
+  });
+  glass.onpointerenter=()=>{mouse=true};glass.onpointerleave=()=>{mouse=false};
+  return {permissions:['layer','media','spectrum'],lang:'zh',settings:{},on:listen,set(){},menu,panel,layer,bar(){},dock:{poke},
+    media:{on:f=>listen('media',f),get:async()=>({title:'Demo',playing:true}),onSpectrum:f=>listen('spectrum',f),cover:async()=>({pixels:[0xff8c42,0xf99b32,0xff3195]})},
+    storage:{get:(k,d)=>d,set(){}},control(v){paused=!v.check;get('#pause').textContent=paused?'开启律动':'暂停律动'}};
+})();
+</script>
+<script src="main.js"></script>
+</html>
