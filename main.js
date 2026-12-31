@@ -65,7 +65,7 @@ function config() {
     follow: settings.follow === '1', density: num('density', 40, 10, 100),
     jump: num('jump', 21, 0, 35) / 100, height: num('height', 42, 12, 100),
     gain: num('gain', 100, 40, 180) / 100, alpha: num('alpha', 95, 20, 100) / 100,
-    avoid: settings.avoid !== '0', fps: num('fps', 30, 15, 60),
+    avoid: settings.avoid !== '0', fps: num('fps', 24, 15, 60),
   };
 }
 
