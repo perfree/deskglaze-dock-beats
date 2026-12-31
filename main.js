@@ -7,7 +7,16 @@ const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 const round = n => Math.round(n * 10) / 10;
 const mix = (a, b, t) => a + (b - a) * t;
 const lerp = (a, b, t) => a.map((c, i) => mix(c, b[i], t));
-const hex = v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0');
+// Formatting decimals is slow in QuickJS, and every frame writes the same few thousand values.
+// Tenths index a dense array: an array read is several times cheaper than a Map lookup.
+const digits = [];
+for (let i = 0; i < 20000; i++) digits.push('');
+function str(n) {
+  const k = Math.round(n * 10);
+  return digits[k] || (k >= 0 && k < 20000 ? digits[k] = String(k / 10) : String(k / 10));
+}
+const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+const hex = v => HEX[Math.round(clamp(v, 0, 255))];
 const rgb = x => [x >> 16 & 255, x >> 8 & 255, x & 255];
 const ink = c => '#' + c.map(hex).join('');
 const AURORA = [[112, 246, 255], [219, 211, 255], [255, 160, 205]];
@@ -158,7 +167,7 @@ function layout(s) {
     return vertical ? [b,a] : [a,b];
   }
   const stripPad = Math.min(length*.27, Math.max(8,unit*.31, inset ? 35 : 0));
-  return { rect, point, length, inside, edge, foot, unit, vertical, dir, spacing, inset,
+  return { rect, point, shift: origin - start, reach, length, inside, edge, foot, unit, vertical, dir, spacing, inset,
     pad:stripPad, span:length-2*stripPad,
     apps: icons.filter(i => i.kind === 'app' || i.kind === 'group') };
 }
@@ -281,35 +290,73 @@ function sample(raw, now) {
   if (Math.max(...next) > .01 || fade > 0) wake();
 }
 
+// Gradient colors depend only on the position until the source colors change.
+let inks = new Map(), inkFrom;
 function palette(t, now) {
   if (cfg.palette === 'rainbow') {
-    return ink([0,1,2].map(i => 179 + 76 * Math.cos(5.5*t - now/1370 - i * 2.094)));
+    const a = 5.5*t - now/1370;
+    return '#' + hex(179 + 76 * Math.cos(a)) + hex(179 + 76 * Math.cos(a - 2.094)) + hex(179 + 76 * Math.cos(a - 2 * 2.094));
   }
-  if (cfg.palette === 'custom') return ink(lerp(...cfg.gradient, t));
-  const cs = cfg.palette === 'album' ? colors : AURORA;
-  return ink(t < .5 ? lerp(cs[0],cs[1],t*2) : lerp(cs[1],cs[2],t*2-1));
+  const cs = cfg.palette === 'custom' ? cfg.gradient : cfg.palette === 'album' ? colors : AURORA;
+  if (inkFrom !== cs || inks.size > 1000) { inks.clear(); inkFrom = cs; }
+  let color = inks.get(t);
+  if (color === undefined) {
+    color = ink(cs.length === 2 ? lerp(cs[0],cs[1],t) : t < .5 ? lerp(cs[0],cs[1],t*2) : lerp(cs[1],cs[2],t*2-1));
+    inks.set(t, color);
+  }
+  return color;
 }
 function energy(t, bands = levels) {
-  const f = clamp(t) * 4, a = Math.min(3, Math.floor(f));
-  return mix(bands[a], bands[a+1], f-a);
+  const f = t <= 0 ? 0 : t >= 1 ? 4 : t * 4, a = f >= 3 ? 3 : Math.floor(f);
+  return bands[a] + (bands[a+1] - bands[a]) * (f-a);
 }
 function columnEnergy(t, bands = levels) {
   return energy(Math.abs(2*t-1), bands);
 }
+// The parts of a bar that stay the same between frames. Only its height moves.
+function bone(geo, u, width, radius, color = '') {
+  const along = str(round(geo.shift + u) - width/2), size = str(width), tail = ' ' + str(radius) + ' ' + color;
+  return geo.vertical ? ['rect ', ' ' + along + ' ', ' ' + size + tail] : ['rect ' + along + ' ', ' ' + size + ' ', tail];
+}
+// Where a column reads the mirrored spectrum: lower band index and the fraction towards the next.
+function tap(t) {
+  const f = Math.abs(2*t-1) * 4, a = Math.min(3, Math.floor(f));
+  return [a, f-a];
+}
+// Evenly spaced columns, rebuilt when the layout or the settings change.
+function strip(geo, key, count, make) {
+  let kept = geo[key];
+  if (!kept || kept.cfg !== cfg) {
+    kept = geo[key] = { cfg, list: Array.from({ length: count }, (_, i) => make(i, (i+.5)/count)) };
+  }
+  return kept.list;
+}
 function paint(view, now, dt) {
-  const { rect, point, length: L, inside, edge, unit, foot, vertical, spacing, inset, apps } = view.geo;
+  const { rect, point, shift, reach, dir, length: L, inside, edge, unit, foot, vertical, spacing, inset, apps } = view.geo;
   const draw = [];
   const dim = cfg.avoid && view.near;
   view.damp = mix(view.damp, dim ? .28 : 1, 1 - Math.exp(-dt / (dim ? 58 : 210)));
   const intensity = view.damp, phase = now - lastKick;
   function bar(u, v, width, height, color, radius = width/2) {
     if (width <= 0 || height <= 0) return;
-    const [x,y] = point(u,v+height/2);
-    const w = vertical ? height : width, h = vertical ? width : height;
-    draw.push('rect ' + [round(x-w/2),round(y-h/2),round(w),round(h),round(radius),color].join(' '));
+    const a = round(shift + u), b = round(dir < 0 ? reach - (v + height/2) : v + height/2);
+    const along = str(a - width/2), across = str(b - height/2);
+    draw.push(vertical
+      ? 'rect ' + across + ' ' + along + ' ' + str(height) + ' ' + str(width) + ' ' + str(radius) + ' ' + color
+      : 'rect ' + along + ' ' + across + ' ' + str(width) + ' ' + str(height) + ' ' + str(radius) + ' ' + color);
   }
+  // Same output as bar(), for a prepared bone. Runs hundreds of times a frame, so str() is spelled out.
+  const texts = digits, near = Math.round, down = dir < 0;
+  function grow(b, v, height, color) {
+    if (height <= 0) return;
+    const half = height/2, a = near((near((down ? reach - (v + half) : v + half) * 10) / 10 - half) * 10), h = near(height * 10);
+    draw.push(b[0] + (texts[a] || str(a/10)) + b[1] + (texts[h] || str(h/10)) + b[2] + color);
+  }
+  // Cover colors fade between tracks and the rainbow keeps flowing, so those are looked up every frame.
+  const still = cfg.palette === 'aurora' || cfg.palette === 'custom';
   function dot(u,v,r,color) {
-    draw.push('circle ' + [...point(u,v),round(r),color].join(' '));
+    const [x,y] = point(u,v);
+    draw.push('circle ' + str(x) + ' ' + str(y) + ' ' + str(r) + ' ' + color);
   }
 
   // On a full-width Dock the two groups move to the inner corners.
@@ -365,6 +412,22 @@ function paint(view, now, dt) {
           column(u,item.u/L,power,gap*.59);
         }
       }
+    } else if (style === 'bars' || style === 'mirror') {
+      const wide = Math.min(8,step*.61), beat = phase < 650, sway = levels[4]*3;
+      const cols = strip(view.geo, 'topBars', count, (i,t) => {
+        const color = still ? palette(t,now) : '', u = pad+span*t, [a,f] = tap(t);
+        return { t, a, f, dist: Math.abs(2*t-1), turn: 1.57*i, body: bone(view.geo,u,wide,wide/2,color),
+          halo: cfg.glow && bone(view.geo,u,wide+2,(wide+2)/2,color) };
+      });
+      for (const c of cols) {
+        const band = levels[c.a] + (levels[c.a+1] - levels[c.a]) * c.f;
+        const ripple = beat ? Math.exp(-Math.pow((c.dist - phase/490)*5,2)) : 0;
+        const value = clamp(band*(.82 + .18*Math.cos(c.turn + sway))*.9 + .25*ripple);
+        const size = 2 + (H-2)*value*intensity, v = style === 'mirror' ? baseline + (H-size)/2 : baseline;
+        const color = still ? '' : palette(c.t, now);
+        if (c.halo) grow(c.halo, v-1, size+2, color+'27');
+        grow(c.body, v, size, color);
+      }
     } else {
       for (let i=0;i<count;i++) {
         const t = (i+.5)/count, dist = Math.abs(2*t-1);
@@ -389,21 +452,26 @@ function paint(view, now, dt) {
     const H = clamp(Math.min(foot-7, edge-offset), 1.6, 20);
     const count = clamp(Math.round(span/5.4),5,106);
     const step = span/count;
-    for (let i=0;i<count;i++) {
-      const t = (i+.5)/count, u = pad+t*span;
-      const v = columnEnergy(t);
-      const color = palette(t,now);
-      const pos = Math.max(H,edge-offset);
-      if (cfg.glow && i%2 === 0) {
+    const pos = Math.max(H,edge-offset), sway = levels[2]*3, wide = Math.min(step*.66,7);
+    const cols = strip(view.geo, 'baseBars', count, (i,t) => {
+      const u = pad+t*span, color = still ? palette(t,now) : '', [a,f] = tap(t);
+      return { t, a, f, turn: i*1.42, body: bone(view.geo,u,wide,wide/2,color),
+        halo: cfg.glow && i%2 === 0 && bone(view.geo,u,step*2.1,1,color),
+        line: cfg.glow && i%4 === 0 && bone(view.geo,u,step*4.1,.7,color) };
+    });
+    for (const c of cols) {
+      const t = c.t, color = still ? '' : palette(t,now);
+      const v = levels[c.a] + (levels[c.a+1] - levels[c.a]) * c.f;
+      if (c.halo) {
         const beam = .5+.5*Math.cos(6.28*t-now/700);
         const glow = (32+108*beam)*(.38+levels[0]*.62)*intensity;
         const halo = Math.min(H,2.4+5.5*beam);
-        bar(u,pos-halo,step*2.1,halo,color+hex(.48*glow),1);
-        if (i%4===0) bar(u,pos-1.5,step*4.1,1.5,color+hex(glow),.7);
+        grow(c.halo,pos-halo,halo,color+hex(.48*glow));
+        if (c.line) grow(c.line,pos-1.5,1.5,color+hex(glow));
       }
       if (cfg.base) {
-        const size = 1 + (H-1)*v*intensity*(.83+.17*Math.cos(i*1.42+levels[2]*3));
-        bar(u,pos-size,Math.min(step*.66,7),size,color+hex(115+v*140));
+        const size = 1 + (H-1)*v*intensity*(.83+.17*Math.cos(c.turn+sway));
+        grow(c.body,pos-size,size,color+hex(115+v*140));
       }
     }
   }
