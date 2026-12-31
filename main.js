@@ -335,11 +335,14 @@ function paint(view, now, dt) {
     const step = span/count;
     const path = [];
     function column(u,t,value,width) {
-      const color = palette(t, now);
       const size = 2 + (H-2)*value*intensity;
+      // The line is colored per segment below, so skip the per-column color.
       if (style === 'line') {
         path.push(...point(u,baseline+size));
-      } else if (style === 'dots') {
+        return;
+      }
+      const color = palette(t, now);
+      if (style === 'dots') {
         dot(u,baseline+size,Math.min(width/2,2.8),color);
         dot(u,baseline+size*.67,Math.min(width/3,1.5),color+'88');
       } else if (style === 'blocks') {
